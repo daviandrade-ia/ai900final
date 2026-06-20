@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grimório de Voz - Azure Speech</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Almendra:ital,wght@0,400;0,700;1,400&family=Space+Mono&display=swap" rel="stylesheet" />
+
+  <script src="https://aka.ms/csspeech/jsbrowserpackageraw"></script>
+
+  <style>
+    /* ============================================================
+       VARIÁVEIS E BASE RPG (Tons Terrosos Escuros)
+    ============================================================ */
+    :root {
+      --bg:          #1a120b; /* Marrom místico ultra escuro */
+      --card-bg:     #2c1e15; /* Marrom pergaminho queimado/couro */
+      --accent:      #d4af37; /* Ouro envelhecido */
+      --accent-dark: #aa8413; /* Ouro escuro */
+      --danger:      #8b0000; /* Vermelho sangue / runa de erro */
+      --success:     #4a7c59; /* Verde alquimia / mana */
+      --muted:       #a9927d; /* Areia escuro / pergaminho desgastado */
+      --border:      #5c4033; /* Madeira escura */
+      --text:        #f5ebe0; /* Texto claro cor de osso/pergaminho limpo */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Almendra', serif;
+      /* Camada dupla de fundo: Gradiente radial escuro sobreposto a um mapa antigo */
+      background: 
+        radial-gradient(circle, rgba(44, 30, 21, 0.4) 0%, rgba(26, 18, 11, 0.95) 80%, #1a120b 100%),
+        url('https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=2074&auto=format&fit=crop') no-repeat center center fixed;
+      background-size: cover;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    /* ============================================================
+       CARD PRINCIPAL (Estilo Grimório/Pergaminho)
+    ============================================================ */
+    .speech-card {
+      background: var(--card-bg);
+      border: 3px double var(--accent);
+      border-radius: 8px;
+      box-shadow: 0 0 40px rgba(0,0,0,0.9), inset 0 0 20px rgba(0,0,0,0.6);
+      padding: 2.5rem 2.75rem;
+      width: 100%;
+      max-width: 680px;
+      position: relative;
+      backdrop-filter: blur(2px); /* Suave integração com o fundo */
+    }
+
+    /* Detalhes nos cantos imitando metal antigo */
+    .speech-card::before {
+      content: "⚜";
+      position: absolute;
+      top: 10px;
+      left: 15px;
+      color: var(--accent);
+      font-size: 1.2rem;
+    }
+    .speech-card::after {
+      content: "⚜";
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      color: var(--accent);
+      font-size: 1.2rem;
+    }
+
+    /* ============================================================
+       CABEÇALHO
+    ============================================================ */
+    .card-header-custom {
+      text-align: center;
+      margin-bottom: 2rem;
+      border-bottom: 1px double var(--border);
+      padding-bottom: 1rem;
+    }
+
+    .card-title {
+      font-family: 'Cinzel', serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+      letter-spacing: 1px;
+    }
+
+    .card-subtitle {
+      font-size: 1rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: .35rem;
+    }
+
+    /* ============================================================
+       INDICADOR DE RUNA / STATUS
+    ============================================================ */
+    .status-wrapper {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      background: #150e09;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: .5rem 1.1rem;
+      width: fit-content;
+      margin: 0 auto 1.75rem;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.8);
+    }
+
+    .status-wrapper.listening {
+      border-color: var(--success);
+      box-shadow: 0 0 10px rgba(74, 124, 89, 0.4);
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #3a2518;
+      flex-shrink: 0;
+      transition: background .3s;
+    }
+
+    .status-dot.listening {
+      background: #62ad75;
+      animation: pulse-dot 1.5s infinite ease-in-out;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(74, 124, 89, 0.8); }
+      50%       { box-shadow: 0 0 0 8px rgba(74, 124, 89, 0); }
+    }
+
+    .status-text {
+      font-family: 'Cinzel', serif;
+      font-size: .85rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    .status-text.listening { color: #62ad75; }
+
+    /* ============================================================
+       SEÇÃO DE ENERGIA/CONFIGURAÇÃO
+    ============================================================ */
+    .config-section {
+      background: #22160e;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.1rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .config-section label {
+      font-family: 'Cinzel', serif;
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: .6px;
+      margin-bottom: .35rem;
+      display: block;
+    }
+
+    .config-section input {
+      font-family: 'Space Mono', monospace;
+      font-size: .85rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      padding: .45rem .75rem;
+      width: 100%;
+      color: var(--text);
+      background: #150e09;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+    }
+
+    .config-section input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.3);
+    }
+
+    /* ============================================================
+       PERGAMINHO DE TEXTO (TEXTAREA)
+    ============================================================ */
+    .textarea-wrapper {
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+
+    .textarea-label {
+      font-family: 'Cinzel', serif;
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: .6px;
+      margin-bottom: .45rem;
+    }
+
+    #textoReconhecido {
+      font-family: 'Almendra', serif;
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: #ebd5b3; /* Cor de tinta envelhecida */
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.15rem;
+      resize: vertical;
+      width: 100%;
+      min-height: 180px;
+      background: #1e140d;
+      box-shadow: inset 0 4px 10px rgba(0,0,0,0.7);
+    }
+
+    #textoReconhecido:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    #textoReconhecido.listening-active {
+      border-color: var(--success);
+      background: #1b1913;
+    }
+
+    .char-count {
+      position: absolute;
+      bottom: .55rem;
+      right: .85rem;
+      font-size: .8rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* ============================================================
+       BOTÕES / ACÇÕES DA GUILDA
+    ============================================================ */
+    .btn-speech {
+      font-family: 'Cinzel', serif;
+      font-size: .9rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: .6rem 1.6rem;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.4);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-speech:active:not(:disabled) { transform: scale(.96); }
+
+    .btn-start {
+      background: linear-gradient(to bottom, #aa8413, #6a520a);
+      color: #fff;
+      text-shadow: 1px 1px 2px #000;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+    }
+
+    .btn-start:hover:not(:disabled) {
+      background: linear-gradient(to bottom, #d4af37, #aa8413);
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.5);
+    }
+
+    .btn-stop {
+      background: linear-gradient(to bottom, #6b1111, #420a0a);
+      color: #f5ebe0;
+      text-shadow: 1px 1px 2px #000;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: linear-gradient(to bottom, #8b0000, #6b1111);
+      box-shadow: 0 0 12px rgba(139, 0, 0, 0.5);
+    }
+
+    .btn-speech:disabled {
+      opacity: .25;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-clear {
+      font-family: 'Cinzel', serif;
+      font-size: .8rem;
+      color: var(--muted);
+      background: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      padding: .4rem .8rem;
+      border-radius: 4px;
+    }
+
+    .btn-clear:hover { 
+      background: #22160e; 
+      color: var(--accent);
+      border-color: var(--border);
+    }
+
+    /* ============================================================
+       RUNA DE ERRO
+    ============================================================ */
+    #alertaErro {
+      display: none;
+      border-radius: 4px;
+      font-size: .95rem;
+      padding: .7rem 1rem;
+      margin-bottom: 1rem;
+      background-color: #420a0a;
+      border: 1px solid var(--danger);
+      color: #ffcccc;
+    }
+
+    @media (max-width: 480px) {
+      .speech-card { padding: 1.75rem 1.25rem; }
+      .card-title  { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="speech-card">
+
+    <div class="card-header-custom">
+      <div class="card-title">📜 Grimório de Voz</div>
+      <div class="card-subtitle">Transmutação de Runas Vocais · pt-BR</div>
+    </div>
+
+    <div id="alertaErro" role="alert"></div>
+
+    <div class="config-section">
+      <div class="row g-2">
+        <div class="col-12 col-sm-7">
+          <label for="inputKey">🔑 Chave de Assinatura (Key)</label>
+          <input
+            type="password"
+            id="inputKey"
+            placeholder="Insira sua chave mística..."
+            autocomplete="off"
+          />
+        </div>
+        <div class="col-12 col-sm-5">
+          <label for="inputRegion">🌍 Reino (Região)</label>
+          <input
+            type="text"
+            id="inputRegion"
+            placeholder="ex: eastus"
+            value=""
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="status-wrapper" id="statusWrapper">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusTexto">Inerte</span>
+    </div>
+
+    <div class="textarea-wrapper">
+      <div class="textarea-label">✍ Runas Transcritas</div>
+      <textarea
+        id="textoReconhecido"
+        readonly
+        placeholder="Aguardando o eco das palavras…"
+      ></textarea>
+      <span class="char-count" id="charCount">0 runas</span>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div class="d-flex gap-2">
+        <button class="btn-speech btn-start" id="btnIniciar" onclick="iniciarReconhecimento()">
+          ⚡ Conjurar
+        </button>
+        <button class="btn-speech btn-stop" id="btnParar" onclick="pararReconhecimento()" disabled>
+          🛡 Cessar
+        </button>
+      </div>
+      <button class="btn-clear" onclick="limparTexto()" title="Limpar pergaminho">
+        ✨ Expurgar
+      </button>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const SUBSCRIPTION_KEY_PADRAO = "";   
+    const SERVICE_REGION_PADRAO   = "";   
+
+    let reconhecedor  = null;   
+    let textoFinal    = "";   
+    let textoParcial  = "";   
+    let estaEscutando = false;
+
+    const textarea      = document.getElementById("textoReconhecido");
+    const statusDot     = document.getElementById("statusDot");
+    const statusTexto   = document.getElementById("statusTexto");
+    const statusWrapper = document.getElementById("statusWrapper");
+    const btnIniciar    = document.getElementById("btnIniciar");
+    const btnParar      = document.getElementById("btnParar");
+    const charCount     = document.getElementById("charCount");
+    const alertaErro    = document.getElementById("alertaErro");
+
+    function atualizarContador(texto) {
+      charCount.textContent = texto.length + " runas";
+    }
+
+    function renderizarTexto() {
+      const exibir = textoFinal + (textoParcial ? "\n📜 " + textoParcial : "");
+      textarea.value = exibir;
+      atualizarContador(exibir);
+      textarea.scrollTop = textarea.scrollHeight; 
+    }
+
+    function ativarStatusEscutando() {
+      statusDot.classList.add("listening");
+      statusTexto.classList.add("listening");
+      statusWrapper.classList.add("listening");
+      statusTexto.textContent = "Canalizando...";
+      textarea.classList.add("listening-active");
+    }
+
+    function restaurarStatusParado() {
+      statusDot.classList.remove("listening");
+      statusTexto.classList.remove("listening");
+      statusWrapper.classList.remove("listening");
+      statusTexto.textContent = "Inerte";
+      textarea.classList.remove("listening-active");
+    }
+
+    function mostrarErro(msg) {
+      alertaErro.textContent = msg;
+      alertaErro.style.display = "block";
+    }
+
+    function ocultarErro() {
+      alertaErro.style.display = "none";
+      alertaErro.textContent   = "";
+    }
+
+    function limparTexto() {
+      textoFinal   = "";
+      textoParcial = "";
+      renderizarTexto();
+    }
+
+    function iniciarReconhecimento() {
+      ocultarErro();
+
+      const chave  = document.getElementById("inputKey").value.trim() || SUBSCRIPTION_KEY_PADRAO;
+      const regiao = document.getElementById("inputRegion").value.trim() || SERVICE_REGION_PADRAO;
+
+      if (!chave || !regiao) {
+        mostrarErro("⚠️ Forneça os pergaminhos de acesso (Chave e Região) antes de conjurar.");
+        return;
+      }
+
+      limparTexto();
+
+      const speechConfig = SpeechSDK.SpeechConfig.fromSubscription(chave, regiao);
+      speechConfig.speechRecognitionLanguage = "pt-BR";
+      const audioConfig = SpeechSDK.AudioConfig.fromDefaultMicrophoneInput();
+      reconhecedor = new SpeechSDK.SpeechRecognizer(speechConfig, audioConfig);
+
+      reconhecedor.recognizing = (sender, evento) => {
+        textoParcial = evento.result.text;   
+        renderizarTexto();   
+      };
+
+      reconhecedor.recognized = (sender, evento) => {
+        if (
+          evento.result.reason === SpeechSDK.ResultReason.RecognizedSpeech &&
+          evento.result.text.trim() !== ""
+        ) {
+          textoFinal  += (textoFinal ? " " : "") + evento.result.text.trim();
+          textoParcial = "";     
+          renderizarTexto();
+        }
+      };
+
+      reconhecedor.canceled = (sender, evento) => {
+        const motivo = evento.reason === SpeechSDK.CancellationReason.Error
+          ? `Falha arcana: ${evento.errorDetails}`
+          : "Encantamento cancelado.";
+        mostrarErro("💥 " + motivo);
+        pararReconhecimento();
+      };
+
+      reconhecedor.sessionStopped = () => {
+        restaurarStatusParado();
+        estaEscutando = false;
+      };
+
+      reconhecedor.startContinuousRecognitionAsync(
+        () => {
+          estaEscutando = true;
+          ativarStatusEscutando();
+          btnIniciar.disabled = true;
+          btnParar.disabled   = false;
+        },
+        (erro) => {
+          mostrarErro("💥 Falha ao abrir o portal de áudio: " + erro);
+        }
+      );
+    }
+
+    function pararReconhecimento() {
+      if (!reconhecedor) return;
+
+      reconhecedor.stopContinuousRecognitionAsync(
+        () => {
+          estaEscutando       = false;
+          textoParcial        = "";    
+          renderizarTexto();
+          restaurarStatusParado();
+          btnIniciar.disabled = false;
+          btnParar.disabled   = true;
+          reconhecedor.close();
+          reconhecedor = null;
+        },
+        (erro) => {
+          mostrarErro("⚠️ O feitiço resistiu ao ser selado: " + erro);
+        }
+      );
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (SUBSCRIPTION_KEY_PADRAO) document.getElementById("inputKey").value = SUBSCRIPTION_KEY_PADRAO;
+      if (SERVICE_REGION_PADRAO) document.getElementById("inputRegion").value = SERVICE_REGION_PADRAO;
+    });
+  </script>
+</body>
+</html>
